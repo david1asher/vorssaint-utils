@@ -125,6 +125,18 @@ final class ExtraBrightnessService: ObservableObject {
         }
     }
 
+    /// Flips the boost from a control not bound to the preference, such as
+    /// the island's tile or a floating button. Where the built-in panel cannot
+    /// boost right now, it can only be turned off, as in the menu bar panel.
+    func toggle() {
+        refreshSupported()
+        let defaults = UserDefaults.standard
+        let enabled = defaults.bool(forKey: DefaultsKey.extraBrightnessEnabled)
+        guard enabled || supported else { return }
+        defaults.set(!enabled, forKey: DefaultsKey.extraBrightnessEnabled)
+        syncWithPreferences()
+    }
+
     /// Re-applies a level change immediately instead of waiting for the poll.
     /// The slider is user feedback, so it bypasses the smoothing ramp.
     func levelDidChange() {

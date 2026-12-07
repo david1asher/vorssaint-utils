@@ -719,6 +719,18 @@ enum SwitcherModelFeatureTests {
                    "showing the keyboard light level afterwards is kept")
             migrationDefaults.removeObject(forKey: DefaultsKey.notchKeyboardLightControlHidden)
             migrationDefaults.removeObject(forKey: DefaultsKey.notchHiddenControls)
+            migrationDefaults.set("microphone,panel", forKey: DefaultsKey.notchHiddenControls)
+            Defaults.hideExtraBrightnessControlOnce(in: migrationDefaults)
+            suite.expect(migrationDefaults.string(forKey: DefaultsKey.notchHiddenControls)
+                   == "microphone,panel,extraBrightness"
+                   && migrationDefaults.bool(forKey: DefaultsKey.notchExtraBrightnessControlHidden),
+                   "a hidden-controls list saved before the Extra Brightness tile existed hides it once")
+            migrationDefaults.set("microphone,panel", forKey: DefaultsKey.notchHiddenControls)
+            Defaults.hideExtraBrightnessControlOnce(in: migrationDefaults)
+            suite.expect(migrationDefaults.string(forKey: DefaultsKey.notchHiddenControls) == "microphone,panel",
+                   "showing the Extra Brightness tile afterwards is kept")
+            migrationDefaults.removeObject(forKey: DefaultsKey.notchExtraBrightnessControlHidden)
+            migrationDefaults.removeObject(forKey: DefaultsKey.notchHiddenControls)
             let hiddenControlsKey = DefaultsKey.notchHiddenControls
             let scratchpadMigrationKey = DefaultsKey.notchScratchpadControlHidden
             suite.expect(SettingsBackupSupport.exportKeys().contains(scratchpadMigrationKey),

@@ -112,6 +112,7 @@ struct NotchControlsView: View {
             NotchActionTile(symbol: item.symbol, title: item.title(l10n), action: service.openScratchpad)
         case .timer: NotchTimerTile(service: service)
         case .calendar: NotchCalendarTile(service: service)
+        case .extraBrightness: NotchExtraBrightnessButton()
         case .volume, .brightness, .keyboardLight, .music: EmptyView()
         }
     }
@@ -132,6 +133,7 @@ extension NotchControlItem {
         case .mixer: return l10n.s.mixerSection
         case .commandBar: return FeatureStrings.commandBar(l10n.language).pageTitle
         case .scratchpad: return FeatureStrings.scratchpad(l10n.language).pageTitle
+        case .extraBrightness: return l10n.s.extraBrightnessName
         case .music: return NotchModule.music.title(l10n.language)
         case .timer: return NotchModule.timer.title(l10n.language)
         case .calendar: return NotchModule.calendar.title(l10n.language)
@@ -418,6 +420,9 @@ struct NotchActionTile: View {
     /// A shorter title for the line under a reading when `title` does not
     /// fit whole; help and VoiceOver keep `title`.
     var compactTitle: String?
+    /// Hover text when the tile needs more than its title, such as why it
+    /// cannot be used on this Mac.
+    var help: String?
     var active = false
     var accent: NotchTileAccent = .selection
     let action: () -> Void
@@ -445,7 +450,7 @@ struct NotchActionTile: View {
         .accessibilityLabel(title)
         .accessibilityValue(reading ?? "")
         .accessibilityAddTraits(active ? .isSelected : [])
-        .help(title)
+        .help(help ?? title)
     }
 
     @ViewBuilder private var label: some View {
@@ -553,6 +558,23 @@ private struct NotchAwakeButton: View {
         NotchActionTile(symbol: service.isActive ? "cup.and.saucer.fill" : "cup.and.saucer",
                         title: l10n.s.keepAwakeTitle, active: service.isActive,
                         accent: .awake, action: service.toggle)
+    }
+}
+
+/// Extra Brightness switches from the island like Keep Awake. Where the
+/// built-in panel cannot boost, such as with the lid closed, the tile can only
+/// turn it off, as the menu bar panel's switch does.
+private struct NotchExtraBrightnessButton: View {
+    @ObservedObject private var service = ExtraBrightnessService.shared
+    @ObservedObject private var l10n = L10n.shared
+    @AppStorage(DefaultsKey.extraBrightnessEnabled) private var enabled = false
+    var body: some View {
+        NotchActionTile(symbol: enabled ? "sun.max.fill" : NotchControlItem.extraBrightness.symbol,
+                        title: l10n.s.extraBrightnessName,
+                        help: service.supported ? l10n.s.extraBrightnessCaption : l10n.s.extraBrightnessUnsupported,
+                        active: enabled, accent: .awake, action: service.toggle)
+            .disabled(!service.supported && !enabled)
+            .onAppear { service.syncWithPreferences() }
     }
 }
 

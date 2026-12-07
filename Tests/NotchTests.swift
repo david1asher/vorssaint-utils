@@ -2560,7 +2560,7 @@ enum NotchTests {
                "shortcut ordering tolerates duplicate and obsolete identifiers")
         suite.expect(!controls.contains(.volume) && !controls.contains(.screenshot), "individual controls can be hidden")
         defaults.set("", forKey: DefaultsKey.notchHiddenControls)
-        suite.expect(NotchSupport.controls(in: defaults).last == .scratchpad
+        suite.expect(NotchSupport.controls(in: defaults).contains(.scratchpad)
                && NotchQuickAction(id: NotchQuickAction.control(.scratchpad).id) == .control(.scratchpad)
                && NotchQuickAction.optionalActions.contains(.control(.scratchpad)),
                "the scratchpad shortcut can be shown among the controls and placed as a floating button")
@@ -2569,6 +2569,21 @@ enum NotchTests {
                && !NotchQuickAction.control(.scratchpad).isAvailable(in: defaults),
                "an uninstalled scratchpad leaves no island shortcut")
         defaults.set(true, forKey: AppFeature.scratchpad.availabilityKey)
+        suite.expect(NotchSupport.controls(in: defaults).last == .extraBrightness
+               && !NotchControlItem.extraBrightness.isLevel
+               && NotchControlItem.extraBrightness.setupRequirement == .feature(.extraBrightness)
+               && NotchQuickAction(id: NotchQuickAction.control(.extraBrightness).id) == .control(.extraBrightness)
+               && NotchQuickAction.optionalActions.contains(.control(.extraBrightness)),
+               "Extra Brightness can be shown as a tile among the controls and placed as a floating button")
+        defaults.removeObject(forKey: DefaultsKey.notchHiddenControls)
+        suite.expect(!NotchSupport.controls(in: defaults).contains(.extraBrightness),
+               "the Extra Brightness tile is opt-in")
+        defaults.set("", forKey: DefaultsKey.notchHiddenControls)
+        defaults.set(false, forKey: AppFeature.extraBrightness.availabilityKey)
+        suite.expect(!NotchSupport.controls(in: defaults).contains(.extraBrightness)
+               && !NotchQuickAction.control(.extraBrightness).isAvailable(in: defaults),
+               "an uninstalled Extra Brightness leaves no island shortcut")
+        defaults.set(true, forKey: AppFeature.extraBrightness.availabilityKey)
         defaults.set("mixer,commandBar", forKey: DefaultsKey.notchHiddenControls)
         defaults.set("", forKey: DefaultsKey.notchControlOrder)
         let allModules = NotchModule.allCases

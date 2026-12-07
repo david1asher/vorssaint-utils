@@ -69,6 +69,8 @@ struct NotchQuickAccessView: View {
     @ObservedObject private var awake = KeepAwakeManager.shared
     @ObservedObject private var microphone = MicMuteService.shared
     @ObservedObject private var recorder = ScreenRecorderService.shared
+    @ObservedObject private var extraBrightness = ExtraBrightnessService.shared
+    @AppStorage(DefaultsKey.extraBrightnessEnabled) private var extraBrightnessOn = false
     @AppStorage(DefaultsKey.notchLiquidGlassEnabled) private var glass = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
@@ -116,6 +118,7 @@ struct NotchQuickAccessView: View {
             if action == .control(.keepAwake) { return awake.isActive }
             if action == .control(.microphone) { return microphone.isMuted }
             if action == .control(.recording) { return recorder.isRecording }
+            if action == .control(.extraBrightness) { return extraBrightnessOn }
             if case .module(let module) = action {
                 return !service.showingSections && !service.showingAppPanel && service.selected == module
             }
@@ -133,10 +136,16 @@ struct NotchQuickAccessView: View {
             symbol = microphone.controlSymbol
         case .control(.keepAwake) where awake.isActive: symbol = "cup.and.saucer.fill"
         case .control(.recording) where recorder.isRecording: symbol = "stop.circle.fill"
+        case .control(.extraBrightness) where extraBrightnessOn: symbol = "sun.max.fill"
         default: break
         }
         let title = isBack ? l10n.s.obBack : button.label.isEmpty ? actionTitle : button.label
-        let warning = action == .control(.microphone) ? microphone.warning?.message : nil
+        let warning: String? = switch action {
+        case .control(.microphone): microphone.warning?.message
+        case .control(.extraBrightness) where !extraBrightness.supported && !extraBrightnessOn:
+            l10n.s.extraBrightnessUnsupported
+        default: nil
+        }
         return Button {
             service.activateQuickAction(action)
         } label: {

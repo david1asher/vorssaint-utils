@@ -911,6 +911,7 @@ enum DefaultsKey {
     // Travels with the controls so old backups migrate and later choices survive.
     static let notchScratchpadControlHidden = "notchScratchpadControlHidden"
     static let notchKeyboardLightControlHidden = "notchKeyboardLightControlHidden"
+    static let notchExtraBrightnessControlHidden = "notchExtraBrightnessControlHidden"
     static let notchControlOrder = "notchControlOrder"
     static let notchSize = "notchSize"
     static let notchOutlineEnabled = "notchOutlineEnabled"
@@ -1549,6 +1550,7 @@ enum Defaults {
         DefaultsKey.notchHiddenControls: NotchControlItem.defaultHidden,
         DefaultsKey.notchScratchpadControlHidden: false,
         DefaultsKey.notchKeyboardLightControlHidden: false,
+        DefaultsKey.notchExtraBrightnessControlHidden: false,
         DefaultsKey.notchControlOrder: "",
         DefaultsKey.notchSize: NotchSize.spacious.rawValue,
         DefaultsKey.notchOutlineEnabled: false,
@@ -2191,6 +2193,7 @@ enum Defaults {
         recheckBrightnessDDCHDMIConverterPaths(in: defaults)
         hideScratchpadControlOnce(in: defaults)
         hideKeyboardLightControlOnce(in: defaults)
+        hideExtraBrightnessControlOnce(in: defaults)
         // The "all apps" output choice now lasts one session; a saved one
         // would move apps that chose their own output after every launch.
         defaults.removeObject(forKey: DefaultsKey.mixerUniversalOutputDevice)
@@ -2246,6 +2249,7 @@ enum Defaults {
         }
         let automaticKeys: Set<String> = [DefaultsKey.notchScratchpadControlHidden,
                                           DefaultsKey.notchKeyboardLightControlHidden,
+                                          DefaultsKey.notchExtraBrightnessControlHidden,
                                           DefaultsKey.notchHidesMenuBarIcon,
                                           DefaultsKey.notchAgentsOptInMigrated]
         let wasConfigured = saved.keys.contains {
@@ -2289,24 +2293,28 @@ enum Defaults {
     /// customized before then would show a tile nobody asked for. Once, so
     /// showing it afterwards stays the user's choice.
     static func hideScratchpadControlOnce(in defaults: UserDefaults) {
-        guard !defaults.bool(forKey: DefaultsKey.notchScratchpadControlHidden) else { return }
-        defaults.set(true, forKey: DefaultsKey.notchScratchpadControlHidden)
-        guard let saved = defaults.string(forKey: DefaultsKey.notchHiddenControls) else { return }
-        var hidden = saved.split(separator: ",").map(String.init)
-        guard !hidden.contains(NotchControlItem.scratchpad.rawValue) else { return }
-        hidden.append(NotchControlItem.scratchpad.rawValue)
-        defaults.set(hidden.joined(separator: ","), forKey: DefaultsKey.notchHiddenControls)
+        hideControlOnce(.scratchpad, marker: DefaultsKey.notchScratchpadControlHidden, in: defaults)
     }
 
     /// The keyboard light level joined the hidden controls the same way, and
     /// a list saved before it would otherwise grow a third slider on update.
     static func hideKeyboardLightControlOnce(in defaults: UserDefaults) {
-        guard !defaults.bool(forKey: DefaultsKey.notchKeyboardLightControlHidden) else { return }
-        defaults.set(true, forKey: DefaultsKey.notchKeyboardLightControlHidden)
+        hideControlOnce(.keyboardLight, marker: DefaultsKey.notchKeyboardLightControlHidden, in: defaults)
+    }
+
+    /// The Extra Brightness tile joined the same way, so a customized island
+    /// does not gain a tile on update.
+    static func hideExtraBrightnessControlOnce(in defaults: UserDefaults) {
+        hideControlOnce(.extraBrightness, marker: DefaultsKey.notchExtraBrightnessControlHidden, in: defaults)
+    }
+
+    private static func hideControlOnce(_ item: NotchControlItem, marker: String, in defaults: UserDefaults) {
+        guard !defaults.bool(forKey: marker) else { return }
+        defaults.set(true, forKey: marker)
         guard let saved = defaults.string(forKey: DefaultsKey.notchHiddenControls) else { return }
         var hidden = saved.split(separator: ",").map(String.init)
-        guard !hidden.contains(NotchControlItem.keyboardLight.rawValue) else { return }
-        hidden.append(NotchControlItem.keyboardLight.rawValue)
+        guard !hidden.contains(item.rawValue) else { return }
+        hidden.append(item.rawValue)
         defaults.set(hidden.joined(separator: ","), forKey: DefaultsKey.notchHiddenControls)
     }
 
