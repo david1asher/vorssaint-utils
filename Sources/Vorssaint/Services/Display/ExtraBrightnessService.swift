@@ -61,9 +61,6 @@ final class ExtraBrightnessService: ObservableObject {
     private var metalDevice: MTLDevice?
     private var commandQueue: MTLCommandQueue?
     private var pollTimer: Timer?
-    private var nativeCaptureActive = false
-    private var nativeCaptureCheckPending = false
-    private var nativeCaptureGeneration = 0
     private var screenObserver: NSObjectProtocol?
     private var colorSpaceObserver: NSObjectProtocol?
     private var windowProfileObserver: NSObjectProtocol?
@@ -194,13 +191,11 @@ final class ExtraBrightnessService: ObservableObject {
         // sliders or alerts tracks the mouse; the default mode alone pauses
         // there, long enough for the grant to lapse.
         let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
-            self?.checkNativeCapture()
             self?.renderIfNeeded()
         }
         timer.tolerance = 0.05
         RunLoop.main.add(timer, forMode: .common)
         pollTimer = timer
-        checkNativeCapture()
         renderIfNeeded()
     }
 
@@ -216,9 +211,6 @@ final class ExtraBrightnessService: ObservableObject {
                 || screenObserver != nil || pendingRestoreRetryWorkItem != nil else { return }
         pollTimer?.invalidate()
         pollTimer = nil
-        nativeCaptureGeneration &+= 1
-        nativeCaptureCheckPending = false
-        nativeCaptureActive = false
         restoreGammaBaseline(clearingBaseline: true)
         _ = resolvePendingGammaRestore()
         if preservingObservers || pendingGammaRestore != nil {
@@ -469,23 +461,6 @@ final class ExtraBrightnessService: ObservableObject {
         return NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.AppStore"
     }
 
-    private func checkNativeCapture() {
-        guard !screensAsleep, !nativeCaptureCheckPending else { return }
-        nativeCaptureCheckPending = true
-        let generation = nativeCaptureGeneration
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let captureWindows = ExtraBrightnessSupport.nativeCaptureWindowNumbers()
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.nativeCaptureGeneration == generation else { return }
-                self.nativeCaptureCheckPending = false
-                let active = ExtraBrightnessSupport.nativeCaptureSelectorReceivesInput(captureWindows)
-                guard self.nativeCaptureActive != active else { return }
-                self.nativeCaptureActive = active
-                self.renderIfNeeded()
-            }
-        }
-    }
-
     /// The trigger belongs to every Space and sits out Exposé so Space
     /// transitions never pause the extended-range presents that keep the
     /// panel's EDR headroom engaged.
@@ -728,7 +703,11 @@ final class ExtraBrightnessService: ObservableObject {
               let displayID = triggerDisplayID,
               triggerLayer != nil else { return }
         guard CGDisplayIsAsleep(displayID) == 0 else { return }
-        guard !Self.systemAuthorizationUIIsActive(), !nativeCaptureActive else {
+        // The screenshot picker (Shift-Command-4) needs no pause, unlike the
+        // upstream full-screen overlay it once had to step aside for: the
+        // transfer table never reaches a capture and the trigger is a single
+        // corner pixel, so pausing here only dimmed the screen mid-selection.
+        guard !Self.systemAuthorizationUIIsActive() else {
             triggerWindow?.orderOut(nil)
             restoreGammaBaseline(clearingBaseline: false)
             renderedFactor = 1.0
